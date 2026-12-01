@@ -60,7 +60,7 @@ warp = { version = "0.4.3", features = ["server"] }
 tauri-build = { version = "2.7.4", features = [] }
 
 [target."cfg(windows)".dependencies]
-windows = { version = "0.62.2", features = ["Win32_System_Threading"] }
+windows = { version = "0.101.0", features = ["Win32_System_Threading"] }
 
 [profile.release]
 opt-level = "s"  # Prioritizes small binary size. Use `3` if you prefer speed.

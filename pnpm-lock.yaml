@@ -221,14 +221,14 @@ importers:
         specifier: ^1.11.23
         version: 1.11.23
       i18next:
-        specifier: 27.2.11
-        version: 27.2.11(typescript@7.0.2)
+        specifier: 27.2.12
+        version: 27.2.12(typescript@7.0.2)
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
       lucide-react:
-        specifier: 1.89.0
-        version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
+        specifier: 1.90.0
+        version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
       motion:
         specifier: 15.0.2
         version: 15.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -243,7 +243,7 @@ importers:
         version: 7.93.0(@types/react@19.3.3)(react@19.3.1)
       react-i18next:
         specifier: ^18.0.0
-        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
+        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.12(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
       react-markdown:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1)
@@ -3463,8 +3463,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  i18next@27.2.11:
-    resolution: {integrity: sha512-eVp93JFGHkDvTGnshSzDC+R3Vj1xx4F1Zj8q18CDbt9jeh/chIpKMTQ9Ho8oQTs0gJfJRkQtySk/eUVD2PsooQ==}
+  i18next@27.2.12:
+    resolution: {integrity: sha512-4jpNA4vesbGXIvhT4Y6DjdjhrqLFGIzFdFbg5KiOtkFk33dHRcllrfb5bJHLSK2ZSOFIhfqAYZtBZJ2MaEQrnw==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
@@ -3868,8 +3868,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.89.0:
-    resolution: {integrity: sha512-yBHSg1Axuap6ebaiCNd88ZRE8hEIGyRYiX/4WdXf4bTT5kx/OkDyoILBpB1HaNuA5YvrZXH3A42aeK85mAxV9A==}
+  lucide-react@1.90.0:
+    resolution: {integrity: sha512-XI8n7p0/a/mayznuOyYTGudRESzIJcjJfQkZw7/leue3gAjr7wQYcSNnrI1ZY05avg9c1mbyOm+JobTKmfq5nw==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -8099,7 +8099,7 @@ snapshots:
 
   husky@9.1.7: {}
 
-  i18next@27.2.11(typescript@7.0.2):
+  i18next@27.2.12(typescript@7.0.2):
     optionalDependencies:
       typescript: 7.0.2
 
@@ -8442,7 +8442,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.89.0(@types/react@19.3.3)(react@19.3.1):
+  lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -9076,10 +9076,10 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2):
+  react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.12(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2):
     dependencies:
       html-parse-stringify: 4.0.1
-      i18next: 27.2.11(typescript@7.0.2)
+      i18next: 27.2.12(typescript@7.0.2)
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3

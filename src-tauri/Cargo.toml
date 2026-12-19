@@ -49,8 +49,8 @@ tauri-plugin-log = { version = "2.10.1", features = ["colored"] }
 tauri-plugin-shell = "2.6.0"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = "2.14.1"
-tauri-plugin-wdio = { version = "1.5.1", optional = true }
-tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
+tauri-plugin-wdio = { version = "2.0.0", optional = true }
+tauri-plugin-wdio-webdriver = { version = "2.0.0", optional = true }
 tauri-plugin-window-state = "2.5.0"
 tokio = { version = "1.54.1", features = ["full"] }
 version-compare = "0.2.1"

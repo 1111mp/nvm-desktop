@@ -336,5 +336,14 @@
   "Batch-Phase-complete": "已安装",
   "Batch-Phase-failed": "安装失败",
   "Batch-Phase-cancelled": "已取消",
-  "Batch-Active-Summary": "下载中 {{downloading}} · 解压中 {{extracting}} · 等待中 {{queued}}"
+  "Batch-Active-Summary": "下载中 {{downloading}} · 解压中 {{extracting}} · 等待中 {{queued}}",
+  "Batch-Uninstall": "批量卸载",
+  "Batch-Uninstall-Start": "卸载所选（{{count}}）",
+  "Batch-Uninstall-Select-Filtered": "选择筛选结果中全部 {{count}} 个可卸载版本",
+  "Confirm-Batch-Uninstall-Title": "卸载版本",
+  "Confirm-Batch-Uninstall": "确定要卸载选中的 {{count}} 个版本吗？此操作不可恢复。",
+  "Tip-Batch-Uninstall": "{{count}} 个版本已成功卸载。",
+  "Batch-Uninstall-Partial": "成功卸载 {{ok}} 个，{{fail}} 个失败：{{list}}。其余版本不受影响。",
+  "Batch-Uninstall-All-Failed": "全部卸载失败：{{list}}。这些版本当前可能被占用或正在使用。",
+  "Batch-Uninstall-Current-InUse": "该版本当前正在使用，无法卸载（请先在「更多」中切换到其它版本）。"
 }

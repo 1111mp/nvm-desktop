@@ -336,5 +336,14 @@
   "Batch-Phase-complete": "Installed",
   "Batch-Phase-failed": "Failed",
   "Batch-Phase-cancelled": "Cancelled",
-  "Batch-Active-Summary": "Downloading {{downloading}} · Extracting {{extracting}} · Waiting {{queued}}"
+  "Batch-Active-Summary": "Downloading {{downloading}} · Extracting {{extracting}} · Waiting {{queued}}",
+  "Batch-Uninstall": "Batch Uninstall",
+  "Batch-Uninstall-Start": "Uninstall selected ({{count}})",
+  "Batch-Uninstall-Select-Filtered": "Select all {{count}} uninstallable versions in the filtered results",
+  "Confirm-Batch-Uninstall-Title": "Uninstall versions",
+  "Confirm-Batch-Uninstall": "Are you sure you want to uninstall the {{count}} selected versions? This cannot be undone.",
+  "Tip-Batch-Uninstall": "{{count}} versions have been successfully uninstalled.",
+  "Batch-Uninstall-Partial": "Uninstalled {{ok}}, failed {{fail}}: {{list}}. Other versions are unaffected.",
+  "Batch-Uninstall-All-Failed": "All uninstalls failed: {{list}}. These versions may be in use or locked.",
+  "Batch-Uninstall-Current-InUse": "This version is currently in use and cannot be uninstalled (switch to another version first)."
 }

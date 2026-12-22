@@ -4,8 +4,17 @@ import { cn } from '@/lib/utils';
 import { VersionEnvironment } from '@/components/version-environment';
 import { open } from '@tauri-apps/plugin-shell';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Badge,
   Button,
+  Checkbox,
   DataTable,
   DataTableToolbar,
   DropdownMenu,
@@ -20,7 +29,11 @@ import {
   TooltipTrigger,
   type DataTableFeatures,
 } from '@/components/ui';
-import { createColumnHelper } from '@tanstack/react-table';
+import {
+  createColumnHelper,
+  type RowSelectionState,
+} from '@tanstack/react-table';
+import { useCreateAtom, useSelector } from '@tanstack/react-store';
 import {
   CircleCheckBig,
   Ellipsis,
@@ -86,6 +99,13 @@ export const Component: React.FC = () => {
     () => allInstalledVersions,
   );
   const [loading, setLoading] = useState<boolean>(false);
+  const [selecting, setSelecting] = useState(false);
+  const [confirmUninstall, setConfirmUninstall] = useState(false);
+  const rowSelectionAtom = useCreateAtom<RowSelectionState>({});
+  const rowSelection = useSelector(rowSelectionAtom);
+  const selectedVersions = versions.filter(
+    ({ version }) => !!rowSelection[version],
+  );
 
   const { settings } = useAppContext();
   const { directory } = settings;
@@ -135,7 +155,130 @@ export const Component: React.FC = () => {
     fetcher();
   }, [directory, allVersions]);
 
+  const resetSelection = () => {
+    setSelecting(false);
+    rowSelectionAtom.set({});
+  };
+
+  const handleBatchUninstall = async () => {
+    const targets = [...selectedVersions];
+    // Close the dialog immediately; individual failures must not block the rest.
+    setConfirmUninstall(false);
+
+    if (targets.length === 0) {
+      resetSelection();
+      return;
+    }
+
+    const succeeded: string[] = [];
+    const failed: { version: string; reason: string }[] = [];
+
+    for (const v of targets) {
+      const raw = v.version.slice(1);
+      try {
+        await uninstallNode(raw);
+        succeeded.push(v.version);
+      } catch (err) {
+        const isCurrent = current && raw === current;
+        const reason = isCurrent
+          ? t('Batch-Uninstall-Current-InUse')
+          : err instanceof Error
+            ? err.message
+            : String(err);
+        failed.push({ version: v.version, reason });
+      }
+    }
+
+    // Refresh the list no matter what happened so the UI reflects reality.
+    try {
+      const [currentVersion, installeds] = await Promise.all([
+        vCurrent(),
+        installedListWithTray(true),
+      ]);
+      setCurrent(currentVersion);
+      setInstalledVersions(installeds);
+      setVersions(
+        allVersions.filter(({ version }) =>
+          installeds.includes(version.slice(1)),
+        ),
+      );
+    } catch {
+      /* ignore refresh errors so the result toast still shows */
+    }
+
+    if (failed.length === 0) {
+      toast.success(
+        t('Tip-Batch-Uninstall', { count: String(succeeded.length) }),
+      );
+    } else if (succeeded.length === 0) {
+      toast.error(
+        t('Batch-Uninstall-All-Failed', {
+          list: failed.map((f) => f.version).join('、'),
+        }),
+      );
+    } else {
+      toast.warning(
+        t('Batch-Uninstall-Partial', {
+          ok: String(succeeded.length),
+          fail: String(failed.length),
+          list: failed.map((f) => f.version).join('、'),
+        }),
+      );
+    }
+
+    resetSelection();
+  };
+
   const columns = columnHelper.columns([
+    ...(selecting
+      ? [
+          columnHelper.display({
+            id: 'batch-selection',
+            header: ({ table }) => {
+              const eligible = table
+                .getFilteredRowModel()
+                .rows.filter((row) => row.getCanSelect());
+              return (
+                <Checkbox
+                  className='bg-background'
+                  aria-label={t('Batch-Uninstall-Select-Filtered', {
+                    count: eligible.length,
+                  })}
+                  title={t('Batch-Uninstall-Select-Filtered', {
+                    count: eligible.length,
+                  })}
+                  disabled={!eligible.length}
+                  checked={!!eligible.length && table.getIsAllRowsSelected()}
+                  indeterminate={
+                    !table.getIsAllRowsSelected() &&
+                    table.getIsSomeRowsSelected()
+                  }
+                  onCheckedChange={(checked) =>
+                    table.toggleAllRowsSelected(checked)
+                  }
+                />
+              );
+            },
+            enableHiding: false,
+            enableSorting: false,
+            enableColumnFilter: false,
+            meta: {
+              layoutClassName: 'basis-10! grow-0! shrink-0!',
+              className: 'flex items-center',
+            },
+            cell: ({ row }) => (
+              <Checkbox
+                className='bg-background'
+                aria-label={`${t('Batch-Select')} ${row.original.version}`}
+                disabled={!row.getCanSelect()}
+                checked={row.getCanSelect() && row.getIsSelected()}
+                indeterminate={row.getIsSomeSelected()}
+                onCheckedChange={(checked) => row.toggleSelected(checked)}
+              />
+            ),
+          }),
+        ]
+      : []),
     columnHelper.accessor('version', {
       header: t('Version'),
       meta: {
@@ -492,48 +635,129 @@ export const Component: React.FC = () => {
           columns={columns}
           data={versions}
           loading={loading}
-          toolbar={(table) => (
-            <div
-              className={cn(
-                'flex shrink-0 flex-wrap items-center gap-2',
-                dense ? 'pb-1.5' : 'pb-3',
-              )}
-            >
-              <DataTableToolbar
-                table={table}
-                options={[
-                  {
-                    label: t('Current'),
-                    value: 'Current',
-                    icon: LightbulbIcon,
-                  },
-                  {
-                    label: t('Installed'),
-                    value: 'Installed',
-                    icon: HardDriveIcon,
-                  },
-                ]}
-              />
-              <VersionDensityControl />
-              <Button
-                size='sm'
-                variant='ghost'
-                className='group h-8 gap-2 rounded-lg border-0 bg-surface-40 px-3 text-xs font-medium text-muted-foreground hover:bg-surface-hover-80 hover:text-foreground'
-                aria-busy={loading}
-                disabled={loading}
-                onClick={onPageReload}
-              >
-                {loading ? (
-                  <LoaderCircle className='size-3.5 animate-spin motion-reduce:animate-none' />
-                ) : (
-                  <RefreshCw className='size-3.5 transition-transform group-hover:rotate-45 motion-reduce:transition-none' />
+          // Selection must follow release identity when rows are sorted or refreshed.
+          getRowId={(version) => version.version}
+          rowSelectionAtom={rowSelectionAtom}
+          enableRowSelection={selecting}
+          toolbar={(table) => {
+            const selectedRows = table
+              .getSelectedRowModel()
+              .rows.filter((row) => row.getCanSelect());
+            const filteredSelectedRows = table
+              .getFilteredSelectedRowModel()
+              .rows.filter((row) => row.getCanSelect());
+            const hiddenSelectedCount =
+              selectedRows.length - filteredSelectedRows.length;
+            return (
+              <div
+                className={cn(
+                  'flex shrink-0 flex-wrap items-center gap-2',
+                  dense ? 'pb-1.5' : 'pb-3',
                 )}
-                {t('Page-Reload')}
-              </Button>
-            </div>
-          )}
+              >
+                <DataTableToolbar
+                  table={table}
+                  options={[
+                    {
+                      label: t('Current'),
+                      value: 'Current',
+                      icon: LightbulbIcon,
+                    },
+                    {
+                      label: t('Installed'),
+                      value: 'Installed',
+                      icon: HardDriveIcon,
+                    },
+                  ]}
+                />
+                <VersionDensityControl />
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  className='group h-8 gap-2 rounded-lg border-0 bg-surface-40 px-3 text-xs font-medium text-muted-foreground hover:bg-surface-hover-80 hover:text-foreground'
+                  onClick={() => {
+                    setSelecting(!selecting);
+                    table.resetRowSelection();
+                  }}
+                >
+                  {t(selecting ? 'Batch-Exit' : 'Batch-Uninstall')}
+                </Button>
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  className='group h-8 gap-2 rounded-lg border-0 bg-surface-40 px-3 text-xs font-medium text-muted-foreground hover:bg-surface-hover-80 hover:text-foreground'
+                  aria-busy={loading}
+                  disabled={loading}
+                  onClick={onPageReload}
+                >
+                  {loading ? (
+                    <LoaderCircle className='size-3.5 animate-spin motion-reduce:animate-none' />
+                  ) : (
+                    <RefreshCw className='size-3.5 transition-transform group-hover:rotate-45 motion-reduce:transition-none' />
+                  )}
+                  {t('Page-Reload')}
+                </Button>
+                {selecting && (
+                  <div className='flex w-full flex-wrap items-center gap-2 rounded-xl bg-surface-40 p-3'>
+                    <span
+                      role='status'
+                      className='mr-auto text-xs text-muted-foreground'
+                    >
+                      {t('Batch-Selected', {
+                        count: selectedVersions.length,
+                      })}
+                      {hiddenSelectedCount > 0 &&
+                        ` · ${t('Batch-Hidden', { count: hiddenSelectedCount })}`}
+                    </span>
+                    <Button
+                      size='sm'
+                      variant='ghost'
+                      disabled={!Object.keys(rowSelection).length}
+                      onClick={() => table.resetRowSelection()}
+                    >
+                      {t('Batch-Clear')}
+                    </Button>
+                    <Button
+                      size='sm'
+                      variant='destructive'
+                      disabled={!selectedVersions.length}
+                      onClick={() => setConfirmUninstall(true)}
+                    >
+                      <TrashIcon />
+                      {t('Batch-Uninstall-Start', {
+                        count: selectedVersions.length,
+                      })}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          }}
         />
       </div>
+      <AlertDialog open={confirmUninstall} onOpenChange={setConfirmUninstall}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('Confirm-Batch-Uninstall-Title')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('Confirm-Batch-Uninstall', {
+                count: selectedVersions.length,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={handleBatchUninstall}
+            >
+              {t('Uninstall')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

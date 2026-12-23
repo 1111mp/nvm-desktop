@@ -336,5 +336,14 @@
   "Batch-Phase-complete": "Zainstalowano",
   "Batch-Phase-failed": "Błąd instalacji",
   "Batch-Phase-cancelled": "Anulowano",
-  "Batch-Active-Summary": "Pobieranie {{downloading}} · Rozpakowywanie {{extracting}} · Oczekiwanie {{queued}}"
+  "Batch-Active-Summary": "Pobieranie {{downloading}} · Rozpakowywanie {{extracting}} · Oczekiwanie {{queued}}",
+  "Batch-Uninstall": "Odinstalowanie wsadowe",
+  "Batch-Uninstall-Start": "Odinstaluj zaznaczone ({{count}})",
+  "Batch-Uninstall-Select-Filtered": "Zaznacz wszystkie {{count}} wersje do odinstalowania w wynikach filtrowania",
+  "Confirm-Batch-Uninstall-Title": "Odinstaluj wersje",
+  "Confirm-Batch-Uninstall": "Czy na pewno odinstalować {{count}} zaznaczonych wersji? Tej operacji nie można cofnąć.",
+  "Tip-Batch-Uninstall": "{{count}} wersji zostało pomyślnie odinstalowanych.",
+  "Batch-Uninstall-Partial": "Odinstalowano {{ok}}, nieudane {{fail}}: {{list}}. Pozostałe wersje nie zostały naruszone.",
+  "Batch-Uninstall-All-Failed": "Wszystkie odinstalowania nieudane: {{list}}. Te wersje mogą być używane lub zablokowane.",
+  "Batch-Uninstall-Current-InUse": "Ta wersja jest obecnie używana i nie można jej odinstalować (najpierw przełącz na inną wersję)."
 }

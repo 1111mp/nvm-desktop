@@ -1,13 +1,15 @@
-import { VersionDensityControl } from '@/components/version-density';
-import { useVersionDensity } from '@/hooks/use-version-density';
-import { cn } from '@/lib/utils';
-import { VersionEnvironment } from '@/components/version-environment';
-import { open } from '@tauri-apps/plugin-shell';
 import {
   Badge,
   Button,
+  Checkbox,
   DataTable,
   DataTableToolbar,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -20,16 +22,26 @@ import {
   TooltipTrigger,
   type DataTableFeatures,
 } from '@/components/ui';
-import { createColumnHelper } from '@tanstack/react-table';
+import { VersionDensityControl } from '@/components/version-density';
+import { VersionEnvironment } from '@/components/version-environment';
+import { workspaceStyles } from '@/components/workspace-layout';
+import { useVersionDensity } from '@/hooks/use-version-density';
+import { cn } from '@/lib/utils';
+import { useCreateAtom, useSelector } from '@tanstack/react-store';
+import {
+  createColumnHelper,
+  type RowSelectionState,
+} from '@tanstack/react-table';
+import { open } from '@tauri-apps/plugin-shell';
 import {
   CircleCheckBig,
-  Ellipsis,
   CircleSlash,
-  LoaderCircle,
-  RefreshCw,
+  Ellipsis,
   HardDriveIcon,
   LightbulbIcon,
+  LoaderCircle,
   MousePointerClick,
+  RefreshCw,
   TrashIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -86,6 +98,13 @@ export const Component: React.FC = () => {
     () => allInstalledVersions,
   );
   const [loading, setLoading] = useState<boolean>(false);
+  const [selecting, setSelecting] = useState(false);
+  const [confirmUninstall, setConfirmUninstall] = useState(false);
+  const rowSelectionAtom = useCreateAtom<RowSelectionState>({});
+  const rowSelection = useSelector(rowSelectionAtom);
+  const selectedVersions = versions.filter(
+    ({ version }) => !!rowSelection[version],
+  );
 
   const { settings } = useAppContext();
   const { directory } = settings;
@@ -135,7 +154,133 @@ export const Component: React.FC = () => {
     fetcher();
   }, [directory, allVersions]);
 
+  const resetSelection = () => {
+    setSelecting(false);
+    rowSelectionAtom.set({});
+  };
+
+  const handleBatchUninstall = async () => {
+    const targets = [...selectedVersions];
+    // Close the dialog immediately; individual failures must not block the rest.
+    setConfirmUninstall(false);
+
+    if (targets.length === 0) {
+      resetSelection();
+      return;
+    }
+
+    const succeeded: string[] = [];
+    const failed: { version: string; reason: string }[] = [];
+
+    for (const v of targets) {
+      const raw = v.version.slice(1);
+      try {
+        await uninstallNode(raw);
+        succeeded.push(v.version);
+      } catch (err) {
+        const isCurrent = current && raw === current;
+        const reason = isCurrent
+          ? t('Batch-Uninstall-Current-InUse')
+          : err instanceof Error
+            ? err.message
+            : String(err);
+        failed.push({ version: v.version, reason });
+      }
+    }
+
+    // Refresh the list no matter what happened so the UI reflects reality.
+    try {
+      const [currentVersion, installeds] = await Promise.all([
+        vCurrent(),
+        installedListWithTray(true),
+      ]);
+      setCurrent(currentVersion);
+      setInstalledVersions(installeds);
+      setVersions(
+        allVersions.filter(({ version }) =>
+          installeds.includes(version.slice(1)),
+        ),
+      );
+    } catch {
+      /* ignore refresh errors so the result toast still shows */
+    }
+
+    if (failed.length === 0) {
+      toast.success(
+        t('Tip-Batch-Uninstall', { count: String(succeeded.length) }),
+      );
+    } else if (succeeded.length === 0) {
+      toast.error(
+        t('Batch-Uninstall-All-Failed', {
+          list: failed.map((f) => f.version).join('、'),
+        }),
+      );
+    } else {
+      toast.warning(
+        t('Batch-Uninstall-Partial', {
+          ok: String(succeeded.length),
+          fail: String(failed.length),
+          list: failed.map((f) => f.version).join('、'),
+        }),
+      );
+    }
+
+    resetSelection();
+  };
+
   const columns = columnHelper.columns([
+    ...(selecting
+      ? [
+          columnHelper.display({
+            id: 'batch-selection',
+            header: ({ table }) => {
+              const eligible = table
+                .getFilteredRowModel()
+                .rows.filter((row) => row.getCanSelect());
+              const allEligibleSelected =
+                eligible.length > 0 &&
+                eligible.every((row) => row.getIsSelected());
+              const someEligibleSelected = eligible.some((row) =>
+                row.getIsSelected(),
+              );
+              return (
+                <Checkbox
+                  className='bg-background'
+                  aria-label={t('Batch-Uninstall-Select-Filtered', {
+                    count: eligible.length,
+                  })}
+                  title={t('Batch-Uninstall-Select-Filtered', {
+                    count: eligible.length,
+                  })}
+                  disabled={!eligible.length}
+                  checked={allEligibleSelected}
+                  indeterminate={!allEligibleSelected && someEligibleSelected}
+                  onCheckedChange={(checked) =>
+                    eligible.forEach((row) => row.toggleSelected(checked))
+                  }
+                />
+              );
+            },
+            enableHiding: false,
+            enableSorting: false,
+            enableColumnFilter: false,
+            meta: {
+              layoutClassName: 'basis-10! grow-0! shrink-0!',
+              className: 'flex items-center',
+            },
+            cell: ({ row }) => (
+              <Checkbox
+                className='bg-background'
+                aria-label={`${t('Batch-Select')} ${row.original.version}`}
+                disabled={!row.getCanSelect()}
+                checked={row.getCanSelect() && row.getIsSelected()}
+                indeterminate={row.getIsSomeSelected()}
+                onCheckedChange={(checked) => row.toggleSelected(checked)}
+              />
+            ),
+          }),
+        ]
+      : []),
     columnHelper.accessor('version', {
       header: t('Version'),
       meta: {
@@ -492,48 +637,145 @@ export const Component: React.FC = () => {
           columns={columns}
           data={versions}
           loading={loading}
-          toolbar={(table) => (
-            <div
-              className={cn(
-                'flex shrink-0 flex-wrap items-center gap-2',
-                dense ? 'pb-1.5' : 'pb-3',
-              )}
-            >
-              <DataTableToolbar
-                table={table}
-                options={[
-                  {
-                    label: t('Current'),
-                    value: 'Current',
-                    icon: LightbulbIcon,
-                  },
-                  {
-                    label: t('Installed'),
-                    value: 'Installed',
-                    icon: HardDriveIcon,
-                  },
-                ]}
-              />
-              <VersionDensityControl />
-              <Button
-                size='sm'
-                variant='ghost'
-                className='group h-8 gap-2 rounded-lg border-0 bg-surface-40 px-3 text-xs font-medium text-muted-foreground hover:bg-surface-hover-80 hover:text-foreground'
-                aria-busy={loading}
-                disabled={loading}
-                onClick={onPageReload}
-              >
-                {loading ? (
-                  <LoaderCircle className='size-3.5 animate-spin motion-reduce:animate-none' />
-                ) : (
-                  <RefreshCw className='size-3.5 transition-transform group-hover:rotate-45 motion-reduce:transition-none' />
+          // Selection must follow release identity when rows are sorted or refreshed.
+          getRowId={(version) => version.version}
+          rowSelectionAtom={rowSelectionAtom}
+          enableRowSelection={selecting}
+          toolbar={(table) => {
+            const selectedRows = table
+              .getSelectedRowModel()
+              .rows.filter((row) => row.getCanSelect());
+            const filteredSelectedRows = table
+              .getFilteredSelectedRowModel()
+              .rows.filter((row) => row.getCanSelect());
+            const hiddenSelectedCount =
+              selectedRows.length - filteredSelectedRows.length;
+            return (
+              <div
+                className={cn(
+                  'flex shrink-0 flex-wrap items-center gap-2',
+                  dense ? 'pb-1.5' : 'pb-3',
                 )}
-                {t('Page-Reload')}
-              </Button>
-            </div>
-          )}
+              >
+                <DataTableToolbar
+                  table={table}
+                  options={[
+                    {
+                      label: t('Current'),
+                      value: 'Current',
+                      icon: LightbulbIcon,
+                    },
+                    {
+                      label: t('Installed'),
+                      value: 'Installed',
+                      icon: HardDriveIcon,
+                    },
+                  ]}
+                />
+                <VersionDensityControl />
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  className='group h-8 gap-2 rounded-lg border-0 bg-surface-40 px-3 text-xs font-medium text-muted-foreground hover:bg-surface-hover-80 hover:text-foreground'
+                  onClick={() => {
+                    setSelecting(!selecting);
+                    table.resetRowSelection();
+                  }}
+                >
+                  {t(selecting ? 'Batch-Exit' : 'Batch-Uninstall')}
+                </Button>
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  className='group h-8 gap-2 rounded-lg border-0 bg-surface-40 px-3 text-xs font-medium text-muted-foreground hover:bg-surface-hover-80 hover:text-foreground'
+                  aria-busy={loading}
+                  disabled={loading}
+                  onClick={onPageReload}
+                >
+                  {loading ? (
+                    <LoaderCircle className='size-3.5 animate-spin motion-reduce:animate-none' />
+                  ) : (
+                    <RefreshCw className='size-3.5 transition-transform group-hover:rotate-45 motion-reduce:transition-none' />
+                  )}
+                  {t('Page-Reload')}
+                </Button>
+                {selecting && (
+                  <div className='flex w-full flex-wrap items-center gap-2 rounded-xl bg-surface-40 p-3'>
+                    <span
+                      role='status'
+                      className='mr-auto text-xs text-muted-foreground'
+                    >
+                      {t('Batch-Selected', {
+                        count: selectedVersions.length,
+                      })}
+                      {hiddenSelectedCount > 0 &&
+                        ` · ${t('Batch-Hidden', { count: hiddenSelectedCount })}`}
+                    </span>
+                    <Button
+                      size='sm'
+                      variant='ghost'
+                      disabled={!Object.keys(rowSelection).length}
+                      onClick={() => table.resetRowSelection()}
+                    >
+                      {t('Batch-Clear')}
+                    </Button>
+                    <Button
+                      size='sm'
+                      variant='destructive'
+                      disabled={!selectedVersions.length}
+                      onClick={() => setConfirmUninstall(true)}
+                    >
+                      <TrashIcon />
+                      {t('Batch-Uninstall-Start', {
+                        count: selectedVersions.length,
+                      })}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          }}
         />
       </div>
+      <Dialog open={confirmUninstall} onOpenChange={setConfirmUninstall}>
+        <DialogContent className={cn(workspaceStyles.dialog, 'gap-4')}>
+          <DialogHeader className='shrink-0'>
+            <DialogTitle>{t('Confirm-Batch-Uninstall-Title')}</DialogTitle>
+            <DialogDescription>
+              {t('Confirm-Batch-Uninstall', {
+                count: selectedVersions.length,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className='flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]'>
+            {selectedVersions.map((version) => (
+              <div
+                key={version.version}
+                className='flex flex-wrap items-center gap-3 rounded-xl bg-surface-40 px-3 py-2'
+              >
+                <span className='font-mono text-sm font-semibold'>
+                  {version.version}
+                </span>
+                {version.lts && <Badge variant='secondary'>LTS</Badge>}
+                {version.version === `v${current}` && (
+                  <Badge variant='outline'>{t('Current')}</Badge>
+                )}
+              </div>
+            ))}
+          </div>
+          <DialogFooter className={workspaceStyles.footer}>
+            <Button variant='ghost' onClick={() => setConfirmUninstall(false)}>
+              {t('Batch-Back')}
+            </Button>
+            <Button variant='destructive' onClick={handleBatchUninstall}>
+              <TrashIcon data-icon='inline-start' />
+              {t('Batch-Uninstall-Start', {
+                count: selectedVersions.length,
+              })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -1,22 +1,15 @@
-import { VersionDensityControl } from '@/components/version-density';
-import { useVersionDensity } from '@/hooks/use-version-density';
-import { cn } from '@/lib/utils';
-import { VersionEnvironment } from '@/components/version-environment';
-import { open } from '@tauri-apps/plugin-shell';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Badge,
   Button,
   Checkbox,
   DataTable,
   DataTableToolbar,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -29,20 +22,26 @@ import {
   TooltipTrigger,
   type DataTableFeatures,
 } from '@/components/ui';
+import { VersionDensityControl } from '@/components/version-density';
+import { VersionEnvironment } from '@/components/version-environment';
+import { workspaceStyles } from '@/components/workspace-layout';
+import { useVersionDensity } from '@/hooks/use-version-density';
+import { cn } from '@/lib/utils';
+import { useCreateAtom, useSelector } from '@tanstack/react-store';
 import {
   createColumnHelper,
   type RowSelectionState,
 } from '@tanstack/react-table';
-import { useCreateAtom, useSelector } from '@tanstack/react-store';
+import { open } from '@tauri-apps/plugin-shell';
 import {
   CircleCheckBig,
-  Ellipsis,
   CircleSlash,
-  LoaderCircle,
-  RefreshCw,
+  Ellipsis,
   HardDriveIcon,
   LightbulbIcon,
+  LoaderCircle,
   MousePointerClick,
+  RefreshCw,
   TrashIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -238,6 +237,12 @@ export const Component: React.FC = () => {
               const eligible = table
                 .getFilteredRowModel()
                 .rows.filter((row) => row.getCanSelect());
+              const allEligibleSelected =
+                eligible.length > 0 &&
+                eligible.every((row) => row.getIsSelected());
+              const someEligibleSelected = eligible.some((row) =>
+                row.getIsSelected(),
+              );
               return (
                 <Checkbox
                   className='bg-background'
@@ -248,13 +253,10 @@ export const Component: React.FC = () => {
                     count: eligible.length,
                   })}
                   disabled={!eligible.length}
-                  checked={!!eligible.length && table.getIsAllRowsSelected()}
-                  indeterminate={
-                    !table.getIsAllRowsSelected() &&
-                    table.getIsSomeRowsSelected()
-                  }
+                  checked={allEligibleSelected}
+                  indeterminate={!allEligibleSelected && someEligibleSelected}
                   onCheckedChange={(checked) =>
-                    table.toggleAllRowsSelected(checked)
+                    eligible.forEach((row) => row.toggleSelected(checked))
                   }
                 />
               );
@@ -735,29 +737,45 @@ export const Component: React.FC = () => {
           }}
         />
       </div>
-      <AlertDialog open={confirmUninstall} onOpenChange={setConfirmUninstall}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('Confirm-Batch-Uninstall-Title')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
+      <Dialog open={confirmUninstall} onOpenChange={setConfirmUninstall}>
+        <DialogContent className={cn(workspaceStyles.dialog, 'gap-4')}>
+          <DialogHeader className='shrink-0'>
+            <DialogTitle>{t('Confirm-Batch-Uninstall-Title')}</DialogTitle>
+            <DialogDescription>
               {t('Confirm-Batch-Uninstall', {
                 count: selectedVersions.length,
               })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={handleBatchUninstall}
-            >
-              {t('Uninstall')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </DialogDescription>
+          </DialogHeader>
+          <div className='flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]'>
+            {selectedVersions.map((version) => (
+              <div
+                key={version.version}
+                className='flex flex-wrap items-center gap-3 rounded-xl bg-surface-40 px-3 py-2'
+              >
+                <span className='font-mono text-sm font-semibold'>
+                  {version.version}
+                </span>
+                {version.lts && <Badge variant='secondary'>LTS</Badge>}
+                {version.version === `v${current}` && (
+                  <Badge variant='outline'>{t('Current')}</Badge>
+                )}
+              </div>
+            ))}
+          </div>
+          <DialogFooter className={workspaceStyles.footer}>
+            <Button variant='ghost' onClick={() => setConfirmUninstall(false)}>
+              {t('Batch-Back')}
+            </Button>
+            <Button variant='destructive' onClick={handleBatchUninstall}>
+              <TrashIcon data-icon='inline-start' />
+              {t('Batch-Uninstall-Start', {
+                count: selectedVersions.length,
+              })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
